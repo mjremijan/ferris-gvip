@@ -27,7 +27,7 @@ public class BasicMovementParser implements FilenameParser {
 
         Metadata md = new Metadata();
         md.setSourceFilename(filename);
-        md.setTitle(String.format("Basic Movement (%s)%s- Haidong Gumdo", date.substring(0,7), hasCommentary ? " Commentary" : " "));
+        md.setTitle(String.format("Basic Movement (%s)%s- Haidong Gumdo", date.substring(0,7), hasCommentary ? " Commentary " : " "));
         md.setDescription(filename);
         md.setRecordingDate(LocalDate.parse(date, DATE));
         md.setPlaylists(
