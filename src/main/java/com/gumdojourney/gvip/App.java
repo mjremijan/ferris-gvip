@@ -4,9 +4,13 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
@@ -49,88 +53,78 @@ public class App {
         
         LOG.info("Discovered {} video file(s) under {}", files.size(), root);
         for (Path p : files) {
-            LOG.info("----------------------------------------");            
-            LOG.info("FOUND_VIDEO: {}", p);
             processFile(p, pm, ignore, state, config);
         }
         LOG.info("GVIP run complete");
     }
 
-    static List<Path> discoverMp4Files(Path root, WindowsShortcutResolver resolver) {
+    private static List<Path> discoverMp4Files(Path root, WindowsShortcutResolver resolver) throws Exception {
         List<Path> result = new ArrayList<>();
-        Path absRoot = root.toAbsolutePath().normalize();
+        Deque<Path> stack = new ArrayDeque<>();
+        Set<Path> visited = new HashSet<>();
 
-        if (!Files.isDirectory(absRoot)) return result;
+        List<Path> directories = Files.list(root)
+            .filter(Files::isDirectory)
+            .filter(path -> path.getFileName().toString().matches("\\d{4}"))
+            .toList();
 
-        try (Stream<Path> entries = Files.list(absRoot)) {
-            entries
-                .filter(Files::isDirectory)
-                .filter(App::isYearDirectory)
-                .forEach(yearDir -> scanYearDirectory(yearDir, resolver, result));
-        } catch (IOException e) {
-            LOG.warn("Error listing video root {}: {}", absRoot, e.getMessage());
-        }
+        for (Path yyyy : directories)
+        {
+            stack.push(yyyy);
 
-        return result;
-    }
-
-    private static boolean isYearDirectory(Path directory) {
-        String name = directory.getFileName().toString();
-        if (name.length() != 4) return false;
-
-        for (int i = 0; i < name.length(); i++) {
-            char c = name.charAt(i);
-            if (c < '0' || c > '9') return false;
-        }
-        return true;
-    }
-
-    private static void scanYearDirectory(Path yearDir, WindowsShortcutResolver resolver, List<Path> result) {
-        try (Stream<Path> entries = Files.list(yearDir)) {
-            entries.forEach(p -> {
+            while (!stack.isEmpty()) {
+                Path dir = stack.pop();
                 try {
-                    if (Files.isRegularFile(p)
-                            && p.getFileName().toString().toLowerCase().endsWith(".mp4")) {
-                        result.add(p);
-                    } else if (Files.isRegularFile(p)
-                            && p.getFileName().toString().toLowerCase().endsWith(".lnk")) {
-                        Optional<Path> target = resolver.resolve(p);
-                        target.ifPresent(t -> {
-                            if (Files.isRegularFile(t)
-                                    && t.getFileName().toString().toLowerCase().endsWith(".mp4")) {
-                                result.add(t);
+                    Path abs = dir.toAbsolutePath().normalize();
+                    if (visited.contains(abs)) continue;
+                    visited.add(abs);
+                    if (!Files.isDirectory(abs)) continue;
+
+                    try (Stream<Path> entries = Files.list(abs)) {
+                        entries.forEach(p -> {
+                            try {
+                                if (Files.isDirectory(p)) {
+                                    stack.push(p);
+                                } else if (p.getFileName().toString().toLowerCase().endsWith(".mp4")) {
+                                    result.add(p);
+                                } else if (p.getFileName().toString().toLowerCase().endsWith(".lnk")) {
+                                    Optional<Path> target = resolver.resolve(p);
+                                    target.ifPresent(stack::push);
+                                }
+                            } catch (Exception e) {
+                                LOG.warn("Error inspecting {}: {}", p, e.getMessage());
                             }
                         });
                     }
-                } catch (Exception e) {
-                    LOG.warn("Error inspecting {}: {}", p, e.getMessage());
+                } catch (IOException e) {
+                    LOG.warn("Error traversing {}: {}", dir, e.getMessage());
                 }
-            });
-        } catch (IOException e) {
-            LOG.warn("Error traversing year directory {}: {}", yearDir, e.getMessage());
+            }
         }
+        return result;
     }
 
     private static void processFile(Path p, ParserManager pm, IgnoreStore ignore, StateStore state, AppConfig config) {
         String filename = p.getFileName().toString();
         try {
             if (ignore.isIgnored(p)) {
-                LOG.info(" | IGNORING");
+                //LOG.info(" | IGNORING");
                 return;
             }
 
             if (state.isUploaded(p)) {
-                LOG.info(" | IS_UPLOADED");
+                //LOG.info(" | IS_UPLOADED");
                 return;
             }
 
             Metadata md = pm.parseFilename(p).orElse(null);
             {
                 if (md == null) {
-                    LOG.info(" | SKIPPING - parsing file name failed");
+                    //LOG.info(" | SKIPPING - parsing file name failed");
                     return;
                 }
-
+                LOG.info("----------------------------------------");            
+                LOG.info("FOUND_VIDEO: {}", p);
                 LOG.info(" | TO_UPLOAD");  
                 LOG.info(" | - filename='{}'", filename); 
                 LOG.info(" | - title='{}'", md.getTitle()); 
