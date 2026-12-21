@@ -11,8 +11,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 
 import org.slf4j.Logger;
@@ -169,15 +167,15 @@ public class App {
     }
 
     private static void randomSleep() {
-        // Random number of minutes: 4, 5, 6, 7, or 8
-        long minutes = ThreadLocalRandom.current().nextLong(4, 9);
+        // // Random number of minutes: 4, 5, 6, 7, or 8
+        // long minutes = ThreadLocalRandom.current().nextLong(4, 9);
 
-        LOG.info("Sleeping for " + minutes + " minute(s)...");
-        try {
-            TimeUnit.MINUTES.sleep(minutes);
-        } catch (InterruptedException e) {
-            throw new RuntimeException("Sleep interrupted", e);
-        }
+        // LOG.info("Sleeping for " + minutes + " minute(s)...");
+        // try {
+        //     TimeUnit.MINUTES.sleep(minutes);
+        // } catch (InterruptedException e) {
+        //     throw new RuntimeException("Sleep interrupted", e);
+        // }
     }
    
 }
