@@ -8,4 +8,5 @@ if not exist "%JAR_PATH%" (
     exit
 )
 
-java -jar "%JAR_PATH%"
+D:\Development\java\zulu25.34.17-ca-jdk25.0.3-win_x64\bin\java -jar "%JAR_PATH%"
+pause
